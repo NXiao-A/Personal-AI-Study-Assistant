@@ -44,8 +44,9 @@ from langchain_community.embeddings import DashScopeEmbeddings
 from langchain_core.documents import Document
 from typing import List, Dict
 
-# RAG 索引持久化目录（纯英文路径！FAISS 的 C++ 底层在 Windows 上不支持中文路径）
-RAG_DIR = Path(r"C:\Users\86132\Desktop\project_test\rag")
+# RAG 索引持久化目录
+# 优先从环境变量 RAG_DIR 读取，未设置则使用项目下的 rag/ 目录
+RAG_DIR = Path(os.getenv("RAG_DIR", str(Path(__file__).resolve().parent.parent.parent / "rag")))
 
 # 窗口大小：检索时返回多少个连续切片（3 = 上下文最平衡）
 WINDOW_SIZE = 3

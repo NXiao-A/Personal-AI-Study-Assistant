@@ -76,7 +76,7 @@ public class StudyService {
     private final ObjectMapper objectMapper;
 
     // ===== PDF 存储目录 =====
-    // 从 application.yml 读取：file.upload-dir = C:\Users\86132\Desktop\项目测试
+    // 从 application.yml 读取 file.upload-dir 配置
     @Value("${file.upload-dir}")
     private String uploadDir;
 
