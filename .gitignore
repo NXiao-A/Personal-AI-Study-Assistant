@@ -1,0 +1,35 @@
+.idea/
+*.iml
+.vscode/
+
+# Java / Maven
+target/
+*.class
+*.jar
+*.war
+*.log
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.env
+**/application.yml
+
+# Local AI / RAG artifacts
+rag/
+*.faiss
+*.pkl
+feedback.json
+
+# Frontend / temp
+node_modules/
+dist/
+
+# OS files
+.DS_Store
+Thumbs.db

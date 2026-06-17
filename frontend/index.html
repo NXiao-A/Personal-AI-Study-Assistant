@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal AI Kit - 智能学习助手</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f7fa; color: #333; height: 100vh; display: flex; flex-direction: column; }
+
+        /* 顶栏 */
+        .header { background: #1a1a2e; color: #fff; padding: 12px 24px; display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+        .header h1 { font-size: 18px; white-space: nowrap; }
+        .header input { padding: 8px 12px; border-radius: 6px; border: none; font-size: 14px; width: 170px; }
+        .header .badge { background: #4CAF50; color: #fff; padding: 4px 12px; border-radius: 12px; font-size: 13px; white-space: nowrap; }
+        .header select { padding: 8px 12px; border-radius: 6px; border: none; font-size: 14px; }
+        .header .doc-name { font-size: 13px; color: #aaa; }
+
+        /* 主体 */
+        .main { display: flex; flex: 1; overflow: hidden; }
+        .sidebar { width: 260px; flex-shrink: 0; background: #fff; border-right: 1px solid #e0e0e0; display: flex; flex-direction: column; }
+        .right { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* 侧边栏 - 文档列表 */
+        .sidebar .section-title { padding: 14px 16px; font-size: 14px; font-weight: 700; color: #555; border-bottom: 1px solid #eee; }
+        .doc-list { flex: 1; overflow-y: auto; }
+        .doc-item { padding: 10px 16px; cursor: pointer; border-bottom: 1px solid #f0f0f0; font-size: 13px; transition: background 0.15s; }
+        .doc-item:hover { background: #f5f7ff; }
+        .doc-item.active { background: #e8ecff; border-left: 3px solid #4361ee; }
+        .doc-item .fname { font-weight: 600; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .doc-item .ftime { font-size: 11px; color: #999; }
+        .no-doc { text-align: center; color: #bbb; padding: 30px 16px; font-size: 13px; }
+
+        /* 侧边栏 - 上传区 */
+        .upload-section { padding: 14px 16px; border-top: 1px solid #eee; }
+        .upload-section input[type="file"] { width: 100%; margin-bottom: 8px; font-size: 12px; }
+        .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; }
+        .btn-primary { background: #4361ee; color: #fff; width: 100%; }
+        .btn-primary:hover { background: #3a56d4; }
+        .btn-primary:disabled { background: #aaa; cursor: not-allowed; }
+        .upload-hint { font-size: 11px; color: #999; margin-top: 4px; }
+
+        /* Tab 切换 */
+        .tabs { display: flex; background: #fff; border-bottom: 2px solid #e0e0e0; flex-shrink: 0; }
+        .tab-btn { flex: 1; padding: 10px 0; border: none; background: none; font-size: 14px; font-weight: 600; color: #999; cursor: pointer; transition: all 0.15s; border-bottom: 2px solid transparent; margin-bottom: -2px; }
+        .tab-btn.active { color: #4361ee; border-bottom-color: #4361ee; }
+        .tab-btn:hover { color: #555; }
+        .tab-content { display: none; flex: 1; overflow-y: auto; }
+        .tab-content.active { display: flex; flex-direction: column; }
+        #tabReport { padding: 16px; background: #f8f9ff; }
+        #tabChat { padding: 0; }
+
+        /* 报告独立样式 */
+        #tabReport h3 { font-size: 14px; margin-bottom: 8px; padding-bottom: 4px; border-bottom: 2px solid #4361ee; }
+        .card { background: #fff; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
+        .card p { font-size: 13px; line-height: 1.7; }
+        .card li { font-size: 13px; line-height: 1.7; margin-left: 16px; }
+        .quiz-item { background: #fff; border: 1px solid #e0e0e0; border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
+        .quiz-item .q { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+        .quiz-item .opt { font-size: 12px; padding: 1px 0; }
+        .quiz-item .ans { font-size: 12px; color: #4CAF50; font-weight: 600; margin-top: 4px; }
+        .quiz-item .analysis { font-size: 11px; color: #888; margin-top: 2px; }
+        .empty-state { color: #aaa; text-align: center; margin-top: 30px; font-size: 13px; }
+
+        /* 右侧下 - 聊天 */
+        .chat-section { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .chat-area { flex: 1; overflow-y: auto; padding: 12px 16px; }
+        .msg { margin-bottom: 14px; max-width: 80%; }
+        .msg.user { margin-left: auto; }
+        .msg .role { font-size: 11px; font-weight: 600; margin-bottom: 3px; }
+        .msg.user .role { text-align: right; color: #4361ee; }
+        .msg.assistant .role { color: #4CAF50; }
+        .msg .bubble { padding: 9px 12px; border-radius: 10px; font-size: 13px; line-height: 1.6; }
+        .msg.user .bubble { background: #4361ee; color: #fff; border-bottom-right-radius: 3px; }
+        .msg.assistant .bubble { background: #fff; border: 1px solid #e0e0e0; border-bottom-left-radius: 3px; }
+        .msg .src-btn { font-size: 11px; color: #4361ee; cursor: pointer; margin-top: 3px; background: none; border: none; text-decoration: underline; }
+        .msg .src-box { display: none; background: #f3f3f3; border-radius: 6px; padding: 8px; margin-top: 3px; font-size: 11px; color: #555; max-height: 150px; overflow-y: auto; white-space: pre-wrap; }
+        .msg .src-box.show { display: block; }
+        .input-area { padding: 10px 16px; border-top: 1px solid #e0e0e0; background: #fff; display: flex; gap: 8px; }
+        .input-area input { flex: 1; padding: 9px 12px; border-radius: 8px; border: 1px solid #ddd; font-size: 13px; }
+        .input-area .btn { width: auto; }
+
+        .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #ccc; border-top-color: #4361ee; border-radius: 50%; animation: spin 0.6s linear infinite; margin-right: 5px; vertical-align: middle; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .toast { position: fixed; top: 56px; right: 20px; padding: 10px 18px; border-radius: 6px; font-size: 13px; z-index: 99; animation: fadeIn 0.3s; }
+        .toast.success { background: #4CAF50; color: #fff; }
+        .toast.error { background: #f44336; color: #fff; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>🧠 Personal AI Kit</h1>
+    <input type="text" id="libraryInput" placeholder="知识库编号" maxlength="32" style="width:110px">
+    <input type="text" id="employeeInput" placeholder="员工编号" maxlength="32" style="width:100px">
+    <span class="badge" id="sessionBadge" style="display:none"></span>
+    <select id="modelSelect">
+        <option value="deepseek">DeepSeek</option>
+        <option value="tongyi">通义千问</option>
+    </select>
+    <select id="docTypeSelect">
+        <option value="general">通用文档</option>
+        <option value="structured">合同/法条</option>
+    </select>
+    <span class="doc-name" id="curDocName"></span>
+</div>
+
+<div class="main">
+    <!-- 侧边栏：文档列表 + 上传 -->
+    <div class="sidebar">
+        <div class="section-title">📚 我的文档</div>
+        <div class="doc-list" id="docList">
+            <div class="no-doc">输入知识库编号后显示文档</div>
+        </div>
+        <div class="upload-section">
+            <input type="file" id="fileInput" accept=".pdf">
+            <button class="btn btn-primary" id="uploadBtn" disabled>上传并分析</button>
+            <div class="upload-hint" id="uploadHint"></div>
+        </div>
+    </div>
+
+    <!-- 右侧 -->
+    <div class="right">
+        <!-- Tab 切换按钮 -->
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="report">📊 学习报告</button>
+            <button class="tab-btn" data-tab="chat">💬 AI 对话</button>
+        </div>
+        <!-- 报告 Tab -->
+        <div class="tab-content active" id="tabReport">
+            <div class="empty-state">选择文档后展示学习报告</div>
+        </div>
+        <!-- 聊天 Tab -->
+        <div class="tab-content" id="tabChat">
+            <div class="chat-section" style="flex:1; display:flex; flex-direction:column;">
+                <div class="chat-area" id="chatArea">
+                    <div class="empty-state">选择文档后即可对话</div>
+                </div>
+                <div class="input-area">
+                    <input type="text" id="questionInput" placeholder="针对文档提问..." disabled>
+                    <button class="btn btn-primary" id="sendBtn" disabled>发送</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const BASE = 'http://localhost:9090/api/study';
+let libraryId = '', employeeId = '', docId = null, docName = '';
+let isAllDocsMode = false;  // true=跨文档搜索模式
+window._ratedChunks = new Set();
+
+// DOM
+const $ = id => document.getElementById(id);
+const libraryInput = $('libraryInput'), employeeInput = $('employeeInput'), sessionBadge = $('sessionBadge');
+const modelSelect = $('modelSelect'), docTypeSelect = $('docTypeSelect'), curDocName = $('curDocName');
+const fileInput = $('fileInput'), uploadBtn = $('uploadBtn'), uploadHint = $('uploadHint');
+const docList = $('docList'), tabReport = $('tabReport');
+const chatArea = $('chatArea'), questionInput = $('questionInput'), sendBtn = $('sendBtn');
+
+function headers() {
+    return {
+        'X-Library-Id': libraryId,
+        'X-Employee-Id': employeeId
+    };
+}
+
+// ========== Tab 切换 ==========
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab === 'report' ? 'tabReport' : 'tabChat';
+        $(target).classList.add('active');
+    });
+});
+
+// ========== Toast ==========
+function toast(msg, type) {
+    const e = document.createElement('div');
+    e.className = `toast ${type}`; e.textContent = msg;
+    document.body.appendChild(e);
+    setTimeout(() => e.remove(), 3000);
+}
+
+// ========== 知识库/员工编号输入 ==========
+let libDebounce = null;
+function refreshSession() {
+    libraryId = libraryInput.value.trim();
+    employeeId = employeeInput.value.trim();
+    if (libraryId) {
+        sessionBadge.style.display = 'inline-block';
+        sessionBadge.textContent = `库：${libraryId}` + (employeeId ? ` | 员工：${employeeId}` : '');
+        // 只输入库编号就能上传
+        uploadBtn.disabled = false;
+        clearTimeout(libDebounce);
+        docList.innerHTML = '<div class="no-doc"><span class="spinner"></span>查询中...</div>';
+        libDebounce = setTimeout(() => loadDocuments(), 500);
+    } else {
+        clearTimeout(libDebounce);
+        sessionBadge.style.display = 'none';
+        uploadBtn.disabled = true;
+        docList.innerHTML = '<div class="no-doc">输入知识库编号后显示文档</div>';
+        clearDoc();
+    }
+    // 只有在有 employee 时才启用问答
+    updateChatEnabled();
+}
+libraryInput.addEventListener('input', refreshSession);
+employeeInput.addEventListener('input', refreshSession);
+
+function updateChatEnabled() {
+    if (employeeId) {
+        questionInput.disabled = false;
+        sendBtn.disabled = false;
+        questionInput.placeholder = docId ? '针对文档提问...' : '输入问题，系统检索所有文档...';
+    } else {
+        questionInput.disabled = true;
+        sendBtn.disabled = true;
+    }
+}
+
+// ========== 文档列表 ==========
+async function loadDocuments() {
+    try {
+        const resp = await fetch(`${BASE}/documents`, { headers: headers() });
+        const data = await resp.json();
+        if (data.code !== 200 || !data.data.length) {
+            docList.innerHTML = '<div class="no-doc">暂无文档，请上传</div>';
+            return;
+        }
+        const docs = data.data;
+        let html = '';
+        // 全库检索按钮
+        html += `<div class="doc-item${!docId ? ' active' : ''}" onclick="selectAllDocs()">
+            <div class="fname">🌐 全部文档</div>
+            <div class="ftime">跨文档联合检索</div>
+        </div>`;
+        docs.forEach(d => {
+            const t = d.createTime ? d.createTime.substring(0, 16) : '';
+            const active = d.id === docId ? ' active' : '';
+            html += `<div class="doc-item${active}" onclick="selectDoc(${d.id},'${d.fileName.replace(/'/g,"\\'")}')">
+                <div class="fname">${d.fileName}</div>
+                <div class="ftime">${t}</div>
+            </div>`;
+        });
+        docList.innerHTML = html;
+        // 首次加载且员工编号已输入 → 自动加载全库聊天历史
+        if (!docId && employeeId) {
+            loadChatHistory();
+        }
+    } catch (e) {
+        docList.innerHTML = `<div class="no-doc">加载失败：${e.message}</div>`;
+    }
+}
+
+// ========== 选择文档  ==========
+function selectAllDocs() {
+    docId = null; docName = '';
+    curDocName.textContent = '当前：全库检索';
+    updateChatEnabled();
+    loadDocuments();
+    tabReport.innerHTML = '<div class="empty-state">全库检索模式下不显示单一报告</div>';
+    loadChatHistory();
+}
+
+function selectDoc(id, name) {
+    docId = id; docName = name;
+    curDocName.textContent = `当前：${name}`;
+    updateChatEnabled();
+    loadDocuments();
+    loadReport();
+    loadChatHistory();
+}
+
+function clearDoc() {
+    docId = null; docName = '';
+    curDocName.textContent = '';
+    questionInput.disabled = true; sendBtn.disabled = true;
+    tabReport.innerHTML = '<div class="empty-state">选择文档后展示学习报告</div>';
+    chatArea.innerHTML = '<div class="empty-state">选择文档后即可对话</div>';
+}
+
+// ========== 加载报告 ==========
+async function loadReport() {
+    try {
+        const resp = await fetch(`${BASE}/report?doc_id=${docId}`, { headers: headers() });
+        const data = await resp.json();
+        if (data.code === 200) renderReport(data.data);
+        else tabReport.innerHTML = '<div class="empty-state">报告未生成</div>';
+    } catch (e) {
+        tabReport.innerHTML = `<div class="empty-state">加载失败：${e.message}</div>`;
+    }
+}
+
+function renderReport(r) {
+    let h = `<div class="card"><h3>📝 内容摘要</h3><p>${r.summary||'暂无'}</p></div>`;
+    h += '<div class="card"><h3>📌 核心知识点</h3><ul>';
+    (r.keyPoints||[]).forEach(k => h+=`<li>${k}</li>`);
+    h += '</ul></div>';
+    h += '<h3>📝 自测习题</h3>';
+    (r.quizzes||[]).forEach((q,i) => {
+        h += `<div class="quiz-item"><div class="q">第${i+1}题：${q.question}</div>`;
+        (q.options||[]).forEach(o => h+=`<div class="opt">${o}</div>`);
+        h += `<div class="ans">✅ ${q.answer}</div><div class="analysis">${q.analysis}</div></div>`;
+    });
+    tabReport.innerHTML = h;
+}
+
+// ========== 加载聊天历史（全库用 doc_id=0，单文档用真实 docId）==========
+async function loadChatHistory() {
+    try {
+        const dId = docId || 0;  // 全库检索 docId 为 null，chat_history 里 doc_id=0
+        const resp = await fetch(`${BASE}/chat-history?doc_id=${dId}`, { headers: headers() });
+        const data = await resp.json();
+        if (data.code === 200 && data.data.length) {
+            window._chatMessages = data.data.map(m => ({
+                role: m.role,
+                content: m.content
+            }));
+            renderChat();
+        } else {
+            window._chatMessages = [];
+            chatArea.innerHTML = '<div class="empty-state">暂无聊天记录，开始提问吧</div>';
+        }
+    } catch (e) {
+        window._chatMessages = [];
+        chatArea.innerHTML = `<div class="empty-state">加载聊天历史失败：${e.message}</div>`;
+    }
+}
+
+// ========== 渲染聊天 ==========
+function renderChat() {
+    const msgs = window._chatMessages || [];
+    if (!msgs.length) {
+        chatArea.innerHTML = '<div class="empty-state">暂无聊天记录，开始提问吧</div>';
+        return;
+    }
+    let h = '';
+    msgs.forEach((m, i) => {
+        h += `<div class="msg ${m.role}">`;
+        h += `<div class="role">${m.role==='user'?'我':'AI 助手'}</div>`;
+        h += `<div class="bubble">${m.content}</div>`;
+        if (m.role==='assistant' && m.sources && m.sources.length) {
+            h += `<button class="src-btn" onclick="toggleSrc(${i})">📎 命中来源（${m.sources.length}个片段）</button>`;
+            h += `<div class="src-box" id="src-${i}">`;
+            m.sources.forEach((s, si) => {
+                const hasChunkIdx = s.chunk_index !== undefined;
+                const label = hasChunkIdx ? `[条款#${s.chunk_index}] ` : `[片段${si+1}] `;
+                const docLabel = s.doc_id ? `[文档#${s.doc_id}] ` : '';
+                const content = typeof s === 'string' ? s : s.content;
+                h += `${docLabel}${label}${content.substring(0, 400)}${content.length>400?'...':''}\n`;
+                // 跨文档/单文档都支持，有 chunk_index 就显示反馈按钮
+                if (hasChunkIdx) {
+                    const sDocId = s.doc_id || docId;
+                    const fbKey = `${sDocId}_${s.chunk_index}`;
+                    if (!window._ratedChunks.has(fbKey)) {
+                        h += `<br><button class="fb-btn\" onclick=\"sendFeedback(${sDocId},${s.chunk_index},true,'${fbKey}')\" title=\"回答准\">👍</button>`;
+                        h += `<button class=\"fb-btn\" onclick=\"sendFeedback(${sDocId},${s.chunk_index},false,'${fbKey}')\" title=\"回答差\">👎</button>`;
+                    } else {
+                        h += `（已反馈）`;
+                    }
+                }
+                h += `\n`;
+            });
+            h += `</div>`;
+        }
+        h += `</div>`;
+    });
+    chatArea.innerHTML = h;
+    chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+async function sendFeedback(docId, chunkIndex, isPositive, fbKey) {
+    if (window._ratedChunks.has(fbKey)) return;  // 防重
+    const fd = new URLSearchParams();
+    fd.append('doc_id', docId);
+    fd.append('chunk_index', chunkIndex);
+    fd.append('is_positive', isPositive);
+    try {
+        const resp = await fetch(`${BASE}/feedback`, {
+            method: 'POST',
+            headers: {...headers(), 'Content-Type':'application/x-www-form-urlencoded'},
+            body: fd
+        });
+        const data = await resp.json();
+        if (data.code === 200) {
+            window._ratedChunks.add(fbKey);  // 标记已评分
+            renderChat();  // 刷新隐藏按钮
+            showToast(isPositive ? '感谢反馈 👍' : '感谢反馈，我们会改进 👎', 'success');
+        }
+    } catch (e) { /* 静默失败 */ }
+}
+
+function toggleSrc(i) {
+    const b = document.getElementById(`src-${i}`);
+    if (b) b.classList.toggle('show');
+}
+
+// ========== 上传 ==========
+fileInput.addEventListener('change', () => uploadBtn.disabled = !libraryId || !fileInput.files[0]);
+
+uploadBtn.addEventListener('click', async () => {
+    const file = fileInput.files[0];
+    if (!file || !libraryId) return;
+    uploadBtn.disabled = true;
+    uploadHint.innerHTML = '<span class="spinner"></span>分析中...';
+    const fd = new FormData();
+    fd.append('file', file); fd.append('model_type', modelSelect.value); fd.append('doc_type', docTypeSelect.value);
+    try {
+        const resp = await fetch(`${BASE}/upload`, { method:'POST', headers:headers(), body:fd });
+        const data = await resp.json();
+        if (data.code === 200) {
+            toast('分析完成！', 'success');
+            uploadHint.textContent = '✅ 完成';
+            const newId = data.data;
+            loadDocuments(); // 刷新列表
+            // 自动选中新文档
+            setTimeout(() => selectDoc(newId, file.name), 300);
+        } else {
+            uploadHint.textContent = `❌ ${data.message}`;
+            toast(data.message, 'error');
+        }
+    } catch (e) {
+        uploadHint.textContent = `❌ ${e.message}`;
+        toast('连接失败', 'error');
+    }
+    uploadBtn.disabled = false;
+});
+
+// ========== 发送问题（支持单文档/跨文档）★ 改造 ==========
+sendBtn.addEventListener('click', sendQ);
+questionInput.addEventListener('keydown', e => { if (e.key==='Enter') sendQ(); });
+
+async function sendQ() {
+    const q = questionInput.value.trim();
+    if (!q) return;
+    questionInput.value = ''; sendBtn.disabled = true;
+
+    if (!window._chatMessages) window._chatMessages = [];
+    window._chatMessages.push({ role:'user', content:q });
+    window._chatMessages.push({ role:'assistant', content:'...', sources:[] });
+    renderChat();
+
+    const lastBubble = chatArea.querySelector('.msg.assistant:last-of-type .bubble');
+    const lastSrcContainer = chatArea.querySelector('.msg.assistant:last-of-type');
+
+    if (docId) {
+        // 点了具体文档 → 单文档检索
+        await sendSingleDocStream(q, lastBubble, lastSrcContainer);
+    } else {
+        // 没点文档 → 全库跨文档检索
+        await sendCrossDoc(q, lastBubble, lastSrcContainer);
+    }
+}
+
+async function sendCrossDoc(q, lastBubble, lastSrcContainer) {
+    const fd = new URLSearchParams();
+    fd.append('question', q); fd.append('model_type', modelSelect.value);
+    try {
+        const resp = await fetch(`${BASE}/ask-all`, {
+            method: 'POST',
+            headers: { ...headers(), 'Content-Type':'application/x-www-form-urlencoded' },
+            body: fd
+        });
+        const data = await resp.json();
+        if (data.code === 200 && data.data) {
+            // 更新助理气泡
+            if (lastBubble) lastBubble.textContent = data.data.answer || '（无回答）';
+            const lastMsg = window._chatMessages[window._chatMessages.length - 1];
+            lastMsg.content = data.data.answer || '';
+            lastMsg.sources = data.data.sources || [];
+            renderChat();
+        } else {
+            if (lastBubble) lastBubble.textContent = '请求失败：' + (data.message || '未知错误');
+        }
+    } catch(e) {
+        if (lastBubble) lastBubble.textContent = '连接失败：' + e.message;
+    }
+    sendBtn.disabled = false;
+}
+
+async function sendSingleDocStream(q, lastBubble, lastSrcContainer) {
+    const fd = new URLSearchParams();
+    fd.append('doc_id', docId); fd.append('question', q); fd.append('model_type', modelSelect.value);
+
+    try {
+        const resp = await fetch(`${BASE}/ask/stream`, {
+            method: 'POST',
+            headers: { ...headers(), 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: fd
+        });
+
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let currentEvent = '';
+        let sourcesData = [];
+        let streamedText = '';
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const parts = buffer.split('\n\n');
+            buffer = parts.pop() || '';
+
+            for (const part of parts) {
+                const lines = part.split('\n');
+                for (const line of lines) {
+                    if (line.startsWith('event:')) {
+                        currentEvent = line.substring(6).trim();
+                    } else if (line.startsWith('data:')) {
+                        const data = line.substring(5).trim();
+                        if (currentEvent === 'token') {
+                            streamedText += data;
+                            if (lastBubble) lastBubble.textContent = streamedText;
+                            chatArea.scrollTop = chatArea.scrollHeight;
+                        } else if (currentEvent === 'sources') {
+                            try { sourcesData = JSON.parse(data); } catch (e) {}
+                            window._chatMessages[window._chatMessages.length - 1].content = streamedText;
+                            window._chatMessages[window._chatMessages.length - 1].sources = sourcesData;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 流结束 → 全量渲染一次（确保源按钮等完整显示）
+        if (sourcesData.length || streamedText) {
+            renderChat();
+        }
+
+    } catch (e) {
+        window._chatMessages[window._chatMessages.length - 1].content = '❌ 连接失败：' + e.message;
+        renderChat();
+    }
+    sendBtn.disabled = false;
+}
+</script>
+</body>
+</html>

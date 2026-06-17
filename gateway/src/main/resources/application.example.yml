@@ -1,0 +1,46 @@
+server:
+  port: 9090
+
+spring:
+  application:
+    name: gateway
+
+  cloud:
+    gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods: "GET,POST,PUT,DELETE,OPTIONS"
+            allowedHeaders: "*"
+            allowCredentials: true
+
+      routes:
+        - id: java-backend
+          uri: http://127.0.0.1:8080
+          predicates:
+            - Path=/api/**
+
+      httpclient:
+        connect-timeout: 5000
+        response-timeout: 120s
+
+logging:
+  level:
+    com.ai.kit.gateway: DEBUG
+    org.springframework.cloud.gateway: INFO
+
+gateway:
+  ip-whitelist:
+    enabled: true
+    cidrs:
+      - "127.0.0.1"
+      - "192.168.0.0/16"
+      - "10.0.0.0/8"
+      - "172.16.0.0/12"
+
+  rate-limit:
+    enabled: true
+    replenishRate: 2
+    burstCapacity: 5
+    paths: /api/study/ask,/api/study/upload

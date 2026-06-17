@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+openai
+langchain
+langchain-openai
+langchain-community
+pypdf
+faiss-cpu
+python-multipart
+python-dotenv
